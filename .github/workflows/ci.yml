@@ -1,0 +1,20 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      SAFEWALK_GRAPH: data/graphs/demo.graphml
+      SAFEWALK_CSV: data/raw/demo_crimes.csv
+      SAFEWALK_DB: data/ci.db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Build demo data, train and score
+        run: |
+          python scripts/make_synthetic.py
+          python ml/train.py
+          python ml/score_edges.py
+      - run: pytest -q

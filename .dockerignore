@@ -1,0 +1,11 @@
+.venv/
+.git/
+cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/raw/
+data/*.db
+data/graphs/demo.graphml
+tests/
+scripts/

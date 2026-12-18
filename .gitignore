@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/raw/*
+!data/raw/.gitkeep
+data/*.db
+data/graphs/demo.graphml
+
+cache/
+.venv/
+.pytest_cache/
+__pycache__/
+data/*.db
+data/graphs/demo.graphml
+data/raw/*
+!data/raw/.gitkeep

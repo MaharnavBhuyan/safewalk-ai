@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafeWalk AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<style>
+  :root{--ink:#16222e;--slate:#5b6b78;--line:#dde3e8;--safe:#0b8f78;--short:#d9822b;--bad:#c4372c;--paper:#ffffff;--wash:#f3f6f8}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:Manrope,system-ui,sans-serif;color:var(--ink);font-size:14px;line-height:1.45}
+  #map{position:absolute;inset:0}
+  #panel{position:absolute;z-index:1000;top:12px;left:12px;bottom:12px;width:380px;max-width:calc(100% - 24px);
+    background:var(--paper);border-radius:14px;box-shadow:0 8px 30px rgba(22,34,46,.18);overflow-y:auto;padding:20px}
+  h1{font-size:24px;font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+  h2{font-size:15px;font-weight:800;margin:0 0 8px}
+  p{margin:0}.lead{color:var(--slate)}
+  section{padding:16px 0;border-top:1px solid var(--line)} section:first-of-type{border-top:0;padding-top:12px}
+  label{display:block;font-weight:600;margin-bottom:4px}
+  input[type=text]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;margin-bottom:8px;background:var(--wash)}
+  input[type=text]:focus,button:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+  button,select{font:inherit}
+  .btn{width:100%;padding:11px;border:0;border-radius:8px;background:var(--ink);color:#fff;font-weight:600;cursor:pointer}
+  .btn.ghost{background:var(--wash);color:var(--ink);margin-top:8px}
+  .btn[disabled]{opacity:.5;cursor:wait}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  /* time slider: the track shows the time of day, dark at night, light at midday */
+  #hour{-webkit-appearance:none;appearance:none;width:100%;height:12px;border-radius:99px;margin:8px 0 4px;
+    background:linear-gradient(90deg,#16222e 0%,#3b5875 25%,#f6d77c 50%,#f2b36b 75%,#16222e 100%)}
+  #hour::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--ink);cursor:pointer}
+  #hour::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--ink);cursor:pointer}
+  .time{display:flex;justify-content:space-between;font-weight:600}.time span:last-child{color:var(--slate);font-weight:400}
+  .route{display:grid;grid-template-columns:6px 1fr;gap:12px;margin-top:12px}
+  .route .bar{border-radius:4px}.route h3{margin:0;font-size:14px}
+  .badge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;color:#fff;font-size:12px;font-weight:600}
+  .Safe{background:var(--safe)}.Moderate{background:var(--short)}.Risky{background:var(--bad)}
+  .meter{height:6px;border-radius:99px;background:var(--wash);margin:6px 0;overflow:hidden}.meter i{display:block;height:100%;background:var(--safe)}
+  .small{font-size:13px;color:var(--slate)}
+  .msg{color:var(--bad);margin-top:8px;min-height:1px}
+  #chatlog{max-height:170px;overflow-y:auto;margin-bottom:8px}
+  .bubble{padding:8px 10px;border-radius:10px;margin-bottom:6px;background:var(--wash);font-size:13px}
+  .bubble.me{background:var(--ink);color:#fff;margin-left:28px}
+  .checks label{display:flex;gap:8px;align-items:center;font-weight:400;margin:0 0 6px}
+  table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-weight:600}
+  #reportform{display:none;margin-top:10px}
+  .leaflet-popup-content{font-family:Manrope,system-ui,sans-serif}
+  @media (max-width:720px){#panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;height:52vh}}
+  @media (prefers-reduced-motion:no-preference){.btn{transition:opacity .15s}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<aside id="panel">
+  <h1>SafeWalk AI</h1>
+  <p class="lead">Walking routes that avoid the places where incidents are most likely at the hour you travel.</p>
+
+  <section>
+    <label for="from">From</label>
+    <input id="from" type="text" placeholder="Search a place, or click the map" autocomplete="off">
+    <label for="to">To</label>
+    <input id="to" type="text" placeholder="Search a place, or click the map" autocomplete="off">
+    <label for="hour">Time of day</label>
+    <input id="hour" type="range" min="0" max="23" value="22" aria-describedby="hourtext">
+    <div class="time" id="hourtext"><span id="hl"></span><span id="bucket"></span></div>
+    <button class="btn" id="go" style="margin-top:14px">Find safest route</button>
+    <button class="btn ghost" id="reset">Clear</button>
+    <div class="msg" id="msg" role="status"></div>
+    <div id="out"></div>
+  </section>
+
+  <section>
+    <h2>Ask in plain language</h2>
+    <div id="chatlog"></div>
+    <div class="row"><input id="chatin" type="text" placeholder="Safest route from Millennium Park to Union Station at 11pm" style="margin:0">
+    <button class="btn" id="send" style="flex:0 0 72px">Ask</button></div>
+  </section>
+
+  <section>
+    <h2>Map layers</h2>
+    <div class="checks">
+      <label><input type="checkbox" id="heat"> Risk heatmap for the selected hour</label>
+      <label><input type="checkbox" id="rep" checked> Community reports</label>
+    </div>
+    <button class="btn ghost" id="repbtn">Report an unsafe spot</button>
+    <div id="reportform">
+      <p class="small" style="margin-bottom:6px">Click the map where the problem is, then choose a type.</p>
+      <select id="cat" style="width:100%;padding:9px;margin-bottom:8px;border:1px solid var(--line);border-radius:8px">
+        <option value="poor_lighting">Poor lighting</option><option value="harassment">Harassment</option>
+        <option value="unsafe_crossing">Unsafe crossing</option><option value="isolated_area">Isolated area</option>
+        <option value="other">Other</option></select>
+      <input id="note" type="text" maxlength="200" placeholder="Short note (optional)">
+      <button class="btn" id="submitrep" disabled>Submit report</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>About the model</h2>
+    <div id="model" class="small">Loading...</div>
+    <p class="small" style="margin-top:8px">Scores come from past incident patterns, which reflect reporting and policing as well as risk. Use them as one input to your own judgement.</p>
+  </section>
+</aside>
+
+<script>
+const API = "";                    // same origin; set to your backend URL if hosted separately
+const $ = id => document.getElementById(id);
+const map = L.map("map", {zoomControl:false}).setView([41.8781, -87.6298], 13);
+L.control.zoom({position:"topright"}).addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {attribution:"&copy; OpenStreetMap contributors"}).addTo(map);
+
+let pts = [null, null], markers = [null, null], lines = [], heatLayer = null, repLayer = L.layerGroup().addTo(map);
+let reportMode = false, reportPt = null, reportMarker = null, lastRoute = null;
+const BUCKETS = ["Night", "Morning", "Afternoon", "Evening"];
+
+async function api(path, opts) {
+  const r = await fetch(API + path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || "Something went wrong. Try again.");
+  return data;
+}
+const fmtHour = h => `${(h % 12) || 12}:00 ${h < 12 ? "am" : "pm"}`;
+function updateHour() { const h = +$("hour").value; $("hl").textContent = fmtHour(h); $("bucket").textContent = BUCKETS[Math.floor(h / 6)]; }
+$("hour").oninput = () => { updateHour(); if ($("heat").checked) drawHeat(); };
+updateHour();
+
+function setPoint(i, latlng, label) {
+  pts[i] = {lat: latlng.lat, lon: latlng.lng};
+  if (markers[i]) map.removeLayer(markers[i]);
+  markers[i] = L.marker(latlng).addTo(map).bindTooltip(i === 0 ? "Start" : "Destination");
+  $(i === 0 ? "from" : "to").value = label || `Dropped pin (${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)})`;
+}
+function clearRoutes() { lines.forEach(l => map.removeLayer(l)); lines = []; $("out").innerHTML = ""; }
+function clearAll() {
+  clearRoutes(); markers.forEach(m => m && map.removeLayer(m));
+  pts = [null, null]; markers = [null, null]; $("from").value = ""; $("to").value = ""; $("msg").textContent = ""; lastRoute = null;
+}
+$("reset").onclick = clearAll;
+
+map.on("click", e => {
+  if (reportMode) {
+    reportPt = e.latlng;
+    if (reportMarker) map.removeLayer(reportMarker);
+    reportMarker = L.circleMarker(e.latlng, {radius:9, color:"#6b2fa0", fillOpacity:.5}).addTo(map);
+    $("submitrep").disabled = false; return;
+  }
+  if (!pts[0]) setPoint(0, e.latlng); else if (!pts[1]) setPoint(1, e.latlng); else { clearRoutes(); setPoint(0, e.latlng); if (markers[1]) map.removeLayer(markers[1]); pts[1] = null; $("to").value = ""; }
+});
+
+async function geocodeInto(i) {
+  const q = $(i === 0 ? "from" : "to").value.trim();
+  if (!q || q.startsWith("Dropped pin")) return;
+  try {
+    const res = await api("/api/geocode?q=" + encodeURIComponent(q));
+    if (!res.length) { $("msg").textContent = `No place called "${q}" inside the map area.`; return; }
+    setPoint(i, {lat:res[0].lat, lng:res[0].lon}, res[0].name.split(",").slice(0, 2).join(","));
+    map.panTo([res[0].lat, res[0].lon]); $("msg").textContent = "";
+  } catch (e) { $("msg").textContent = e.message; }
+}
+$("from").addEventListener("keydown", e => e.key === "Enter" && geocodeInto(0));
+$("to").addEventListener("keydown", e => e.key === "Enter" && geocodeInto(1));
+
+function card(title, r, color) {
+  return `<div class="route"><div class="bar" style="background:${color}"></div><div>
+    <h3>${title}<span class="badge ${r.label}">${r.label}</span></h3>
+    <div class="small">${r.distance_km} km, about ${r.eta_min} min on foot</div>
+    <div class="meter" title="Safety score"><i style="width:${r.safety_score}%"></i></div>
+    <div class="small">Safety score ${r.safety_score} of 100. ${r.high_risk_share_pct}% of the route passes through high-risk segments.</div></div></div>`;
+}
+function drawRoute(data) {
+  clearRoutes(); lastRoute = data;
+  lines.push(L.polyline(data.shortest.coords, {color:"#d9822b", weight:5, opacity:.85, dashArray:"8 8"}).addTo(map));
+  lines.push(L.polyline(data.safest.coords, {color:"#0b8f78", weight:6, opacity:.95}).addTo(map));
+  map.fitBounds(lines[1].getBounds(), {padding:[50, 50]});
+  $("out").innerHTML = card("Safest route", data.safest, "#0b8f78") + card("Shortest route", data.shortest, "#d9822b") +
+    `<p class="small" style="margin-top:12px">${data.explanation}</p>
+     <button class="btn ghost" id="share">Share this trip</button><div class="small" id="sharelink"></div>`;
+  $("share").onclick = shareTrip;
+}
+$("go").onclick = async () => {
+  if (!pts[0] || !pts[1]) { $("msg").textContent = "Set a start and a destination first."; return; }
+  $("go").disabled = true; $("msg").textContent = "Finding routes..."; clearRoutes();
+  try { drawRoute(await api("/api/route", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({origin:pts[0], destination:pts[1], hour:+$("hour").value})})); $("msg").textContent = ""; }
+  catch (e) { $("msg").textContent = e.message; }
+  $("go").disabled = false;
+};
+async function shareTrip() {
+  try {
+    const t = await api("/api/trip", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({route:lastRoute})});
+    const url = `${location.origin}/?trip=${t.id}`;
+    $("sharelink").innerHTML = `Link ready: <a href="${url}" target="_blank" rel="noopener">${url}</a>`;
+    navigator.clipboard && navigator.clipboard.writeText(url).catch(() => {});
+  } catch (e) { $("sharelink").textContent = e.message; }
+}
+
+// ---- chat
+function bubble(text, me) { const d = document.createElement("div"); d.className = "bubble" + (me ? " me" : ""); d.textContent = text; $("chatlog").appendChild(d); $("chatlog").scrollTop = 1e9; }
+async function ask() {
+  const text = $("chatin").value.trim(); if (!text) return;
+  bubble(text, true); $("chatin").value = "";
+  try {
+    const r = await api("/api/chat", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({message:text, hour:+$("hour").value})});
+    bubble(r.reply, false);
+    if (r.route) {
+      $("hour").value = r.hour; updateHour();
+      setPoint(0, {lat:r.origin.lat, lng:r.origin.lon}, r.origin.name); setPoint(1, {lat:r.destination.lat, lng:r.destination.lon}, r.destination.name);
+      drawRoute(r.route);
+    } else if (r.origin) { map.setView([r.origin.lat, r.origin.lon], 16); }
+  } catch (e) { bubble(e.message, false); }
+}
+$("send").onclick = ask; $("chatin").addEventListener("keydown", e => e.key === "Enter" && ask());
+bubble("Ask for a route or an area check, for example: is Grant Park safe at 10pm?", false);
+
+// ---- heatmap
+async function drawHeat() {
+  try {
+    const d = await api("/api/heatmap?hour=" + $("hour").value);
+    if (heatLayer) map.removeLayer(heatLayer);
+    heatLayer = L.heatLayer(d.points, {radius:20, blur:24, maxZoom:16, max:1, minOpacity:.25,
+      gradient:{.25:"#2c7bb6", .5:"#ffffbf", .75:"#fdae61", 1:"#d7191c"}}).addTo(map);
+  } catch (e) { $("msg").textContent = e.message; }
+}
+$("heat").onchange = () => { if ($("heat").checked) drawHeat(); else if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; } };
+
+// ---- community reports
+const LABELS = {poor_lighting:"Poor lighting", harassment:"Harassment", unsafe_crossing:"Unsafe crossing", isolated_area:"Isolated area", other:"Other"};
+async function loadReports() {
+  repLayer.clearLayers();
+  if (!$("rep").checked) return;
+  try {
+    (await api("/api/reports")).forEach(r => L.circleMarker([r.lat, r.lon], {radius:7, color:"#6b2fa0", fillOpacity:.6})
+      .bindPopup(`<b>${LABELS[r.category] || r.category}</b><br>${(r.note || "").replace(/[<>&]/g, "")}`).addTo(repLayer));
+  } catch (e) {}
+}
+$("rep").onchange = loadReports;
+$("repbtn").onclick = () => { reportMode = !reportMode; $("reportform").style.display = reportMode ? "block" : "none";
+  $("repbtn").textContent = reportMode ? "Cancel report" : "Report an unsafe spot"; if (!reportMode && reportMarker) map.removeLayer(reportMarker); };
+$("submitrep").onclick = async () => {
+  if (!reportPt) return;
+  try {
+    await api("/api/report", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({lat:reportPt.lat, lon:reportPt.lng, category:$("cat").value, note:$("note").value})});
+    $("note").value = ""; $("submitrep").disabled = true; $("repbtn").click(); loadReports();
+    $("msg").textContent = "Thanks. Routes will now avoid this spot a little more.";
+  } catch (e) { $("msg").textContent = e.message; }
+};
+
+// ---- model info
+(async () => {
+  try {
+    const m = await api("/api/model-info");
+    if (!m.pr_auc) { $("model").textContent = m.detail || "No metrics yet."; return; }
+    const lift = (m.pr_auc / m.baseline_pr_auc).toFixed(2);
+    $("model").innerHTML = `<table>
+      <tr><td>Test period</td><td>${m.test_weeks[0]} to ${m.test_weeks[1]}</td></tr>
+      <tr><td>PR-AUC (model)</td><td>${m.pr_auc}</td></tr>
+      <tr><td>PR-AUC (moving-average baseline)</td><td>${m.baseline_pr_auc}</td></tr>
+      <tr><td>Recall / precision</td><td>${m.recall} / ${m.precision}</td></tr>
+      <tr><td>Lift over baseline</td><td>${lift}x</td></tr></table>`;
+  } catch (e) { $("model").textContent = "Model details unavailable."; }
+})();
+
+// ---- shared trip view and map bounds
+(async () => {
+  try {
+    const b = await api("/api/bounds");
+    map.setMaxBounds([[b.south - .03, b.west - .03], [b.north + .03, b.east + .03]]);
+    const tid = new URLSearchParams(location.search).get("trip");
+    if (tid) { const t = await api("/api/trip/" + tid); $("hour").value = t.hour; updateHour(); drawRoute(t); $("msg").textContent = "Viewing a shared trip."; }
+    else map.fitBounds([[b.south, b.west], [b.north, b.east]]);
+  } catch (e) { $("msg").textContent = e.message; }
+  loadReports();
+})();
+</script>
+</body>
+</html>
