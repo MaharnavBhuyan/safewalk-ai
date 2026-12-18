@@ -38,17 +38,7 @@ python ml/score_edges.py            # downloads the street network once, scores 
 uvicorn backend.main:app --reload   # http://127.0.0.1:8000  (API docs at /docs)
 pytest -q                           # run the tests
 ```
-If the download script fails, get "Crimes - 2001 to Present" as CSV from the Chicago Data Portal and save it
-as `data/raw/crimes.csv` (only the Date, Latitude and Longitude columns are used).
-To cover a different area, edit `CENTER`, `DIST` and `BBOX` in `ml/config.py` (a larger area needs more RAM).
-If you ran the demo first, run the real pipeline afterwards: it overwrites the demo scores in `data/processed`.
 
-## 3. Deploy for free
-1. Push the repo to GitHub (run `git lfs install` first; large files are tracked in `.gitattributes`).
-2. Create a Hugging Face Space with the **Docker** SDK and push the same repo to it.
-3. The app listens on port 7860. Reports and shared trips are stored in SQLite under `/tmp`, so they reset
-   when the Space restarts. For persistence, swap `sql()` in `backend/main.py` for a free Postgres (Supabase or Neon).
-4. `ci.yml` tests every push; `retrain.yml` retrains monthly and commits the new artifacts.
 
 ## API
 | Method | Path | Purpose |
