@@ -1,23 +1,23 @@
 {
-  "trained_at": "2026-12-17T17:55:22+00:00",
-  "incidents_used": 947348,
+  "trained_at": "2027-01-01T10:52:25+00:00",
+  "incidents_used": 950643,
   "data_range": [
     "2018-01-01",
-    "2026-12-06"
+    "2026-12-20"
   ],
   "test_weeks": [
-    "2025-12-08",
-    "2026-11-30"
+    "2025-12-22",
+    "2026-12-14"
   ],
-  "n_train": 1103376,
+  "n_train": 1109472,
   "n_test": 158496,
-  "positive_rate": 0.1492,
-  "pr_auc": 0.5128,
-  "baseline_pr_auc": 0.4763,
-  "roc_auc": 0.8275,
-  "precision": 0.3318,
-  "recall": 0.7631,
-  "f1": 0.4625,
+  "positive_rate": 0.1487,
+  "pr_auc": 0.5125,
+  "baseline_pr_auc": 0.4758,
+  "roc_auc": 0.8278,
+  "precision": 0.3309,
+  "recall": 0.764,
+  "f1": 0.4618,
   "grid_cell_deg": 0.005,
   "high_risk_threshold": 2,
   "features": [
@@ -32,14 +32,14 @@
     "lon_c"
   ],
   "feature_importance": {
-    "roll52": 0.1392,
-    "roll12": 0.0763,
-    "roll4": 0.0427,
-    "hist_mean": 0.0302,
-    "month": 0.003,
+    "roll52": 0.1376,
+    "roll12": 0.0706,
+    "roll4": 0.0426,
+    "hist_mean": 0.0355,
+    "month": 0.0056,
     "lon_c": 0.0017,
-    "lat_c": 0.0009,
-    "lag1": 0.0009,
-    "bucket": 0.0004
+    "lat_c": 0.0015,
+    "bucket": 0.0005,
+    "lag1": 0.0005
   }
 }
